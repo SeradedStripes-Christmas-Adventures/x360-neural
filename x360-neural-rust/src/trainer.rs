@@ -12,7 +12,7 @@ pub(crate) struct TrainingReport {
 }
 
 pub(crate) fn train(
-    corpus: &Corpus,
+    corpus: &mut Corpus,
     steps: usize,
     seed: u64,
     learning_rate: f32,
@@ -24,8 +24,8 @@ pub(crate) fn train(
         return Err("learning rate must be a positive finite number".to_string());
     }
 
-    let training_examples = corpus.training_examples(MAX_TRAIN_EVALUATION_EXAMPLES);
-    let validation_examples = corpus.validation_examples(MAX_VALIDATION_EXAMPLES);
+    let training_examples = corpus.training_examples(MAX_TRAIN_EVALUATION_EXAMPLES)?;
+    let validation_examples = corpus.validation_examples(MAX_VALIDATION_EXAMPLES)?;
     let mut model = Model::new(seed);
     let initial_train_cross_entropy = average_loss(&model, &training_examples);
     let mut random = Random::new(seed ^ 0x9e3779b97f4a7c15);
@@ -37,7 +37,7 @@ pub(crate) fn train(
     let epsilon = 1e-8_f32;
 
     for step in 1..=steps {
-        let example = corpus.sample_training(&mut random);
+        let example = corpus.sample_training(&mut random)?;
         gradient.fill(0.0);
         model.train_example(&example.context, example.target, &mut gradient);
 
@@ -81,16 +81,24 @@ fn average_loss(model: &Model, examples: &[Example]) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::env;
+    use std::fs;
 
     #[test]
     fn training_learns_a_repeating_byte_pattern() {
         let pattern = [11, 37, 83, 149];
-        let bytes = (0..800)
+        let bytes: Vec<u8> = (0..800)
             .map(|index| pattern[index % pattern.len()])
             .collect();
-        let corpus = Corpus::from_files(vec![bytes]).unwrap();
-        let (model, report) = train(&corpus, 1_000, 42, 0.001).unwrap();
-        let validation_examples = corpus.validation_examples(MAX_VALIDATION_EXAMPLES);
+        let path = env::temp_dir().join(format!(
+            "x360-neural-trainer-test-{}.bin",
+            std::process::id()
+        ));
+        fs::write(&path, bytes).unwrap();
+        let inputs = vec![path.to_string_lossy().to_string()];
+        let mut corpus = Corpus::load(&inputs).unwrap();
+        let (model, report) = train(&mut corpus, 1_000, 42, 0.001).unwrap();
+        let validation_examples = corpus.validation_examples(MAX_VALIDATION_EXAMPLES).unwrap();
         let initial_validation = {
             let initial_model = Model::new(42);
             average_loss(&initial_model, &validation_examples)
@@ -99,5 +107,7 @@ mod tests {
 
         assert!(report.final_train_cross_entropy < report.initial_train_cross_entropy);
         assert!(final_validation < initial_validation);
+        drop(corpus);
+        fs::remove_file(path).unwrap();
     }
 }

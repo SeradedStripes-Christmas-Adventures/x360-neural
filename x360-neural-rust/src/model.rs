@@ -32,8 +32,8 @@ impl Random {
         self.0
     }
 
-    pub(crate) fn index(&mut self, upper: usize) -> usize {
-        (self.next_u64() as usize) % upper
+    pub(crate) fn index(&mut self, upper: u64) -> u64 {
+        self.next_u64() % upper
     }
 
     fn unit(&mut self) -> f32 {

@@ -52,8 +52,8 @@ fn train(args: &[String]) -> Result<(), String> {
         return Err("train requires at least one input file".to_string());
     }
 
-    let corpus = Corpus::load(&inputs)?;
-    let (model, report) = trainer::train(&corpus, steps, seed, learning_rate)?;
+    let mut corpus = Corpus::load(&inputs)?;
+    let (model, report) = trainer::train(&mut corpus, steps, seed, learning_rate)?;
     model
         .save(&output)
         .map_err(|error| format!("cannot save model {output}: {error}"))?;
@@ -148,6 +148,6 @@ fn print_help() {
     println!("x360-neural - byte-level neural language model");
     println!();
     println!("Commands:");
-    println!("  train --output MODEL [--steps N] [--seed N] [--learning-rate RATE] FILE...");
+    println!("  train --output MODEL [--steps N] [--seed N] [--learning-rate RATE] PATH...");
     println!("  sample --model MODEL --output FILE --bytes N [--seed N] [--seed-file FILE]");
 }
